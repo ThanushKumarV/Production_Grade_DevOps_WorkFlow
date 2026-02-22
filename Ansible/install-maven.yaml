@@ -1,0 +1,77 @@
+---
+- hosts: web
+  become: true
+  tasks:
+  - name: Update apt cache (equivalent to sudo apt update)
+    ansible.builtin.apt:
+      update_cache: yes
+      cache_valid_time: 3600 # Optional: only update if cache is older than 1 hour (3600s)
+  - name: install ngnix
+    apt:
+      name : nginx
+      state: present
+  - name: start nginx
+    service:
+      name : nginx
+      state : started
+  - name: start on reboot
+    service:
+      name : nginx
+      enabled : yes
+  - name: create a user DevOps
+    ansible.builtin.user:
+      name : DevOps
+      shell : /bin/bash
+      create_home : yes
+  - name: Create a directory 
+    ansible.builtin.file:
+      path: /opt/app
+      state: directory
+      mode: '0755'
+  - name : create a file 
+    ansible.builtin.file:
+      path : /opt/app/info.txt
+      state : touch
+      mode : '0644'
+
+---
+- hosts : web
+  tasks:
+    - name : installing curl, wget and git
+      ansible.builtin.apt:
+        name :
+          - curl
+          - wget 
+          - git 
+        state : present
+        update_cache: yes
+--- 
+- hosts: web
+  become: true
+
+  tasks:
+    - name: Copy nginx configuration
+      ansible.builtin.copy:
+        src: ./nginx.conf
+        dest: /etc/nginx/nginx.conf
+        backup: yes
+      notify: Restart nginx
+
+  handlers:
+    - name: Restart nginx
+      ansible.builtin.service:
+        name: nginx
+        state: restarted
+
+--- 
+- hosts: web
+  become: true
+  vars :
+      app_port : 8080
+  tasks:
+  - name : update nginx.conf file
+    ansible.builtin.copy:
+    path : /opt/app/info.txt
+    content: |
+     application_port='{{ app_port }}'
+    mode : '0644'
